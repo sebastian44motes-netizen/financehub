@@ -11134,8 +11134,10 @@ main > section.grid:nth-of-type(2) .chart{
           if(addBtn){
             e.preventDefault(); e.stopPropagation();
             const a=loadSavings(),i=+addBtn.dataset.sgAdd,x=a[i]; if(!x)return;
-            const n=prompt(`Wie viel möchtest du zu „${x.name}“ einzahlen?`,String(x.monthlyRate||50));
-            if(n!==null){const v=sgNum(n);if(v>0){x.paid=x.mode==='open'?((Number(x.paid)||0)+v):Math.min(Number(x.target)||Infinity,(Number(x.paid)||0)+v);x.payments=Array.isArray(x.payments)?x.payments:[];x.payments.push({amount:v,date:isoDate(today())});saveSavings(a);renderSavings();}}
+            const dIso=(()=>{const d=new Date(today());return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
+            const apply=v=>{const a2=loadSavings(),y=a2[i];if(!y)return;y.paid=Math.round(((y.mode==='open'?((Number(y.paid)||0)+v):Math.min(Number(y.target)||Infinity,(Number(y.paid)||0)+v)))*100)/100;y.payments=Array.isArray(y.payments)?y.payments:[];y.payments.push({amount:v,date:dIso});saveSavings(a2);renderSavings();try{window.dispatchEvent(new Event('financehub-goals-updated'))}catch(_){}};
+            if(typeof window.__fhForm==='function'){window.__fhForm('Auf „'+x.name+'“ einzahlen',[{id:'a',label:'Betrag (€)',inputmode:'decimal',value:x.monthlyRate?String(x.monthlyRate).replace('.',','):''}],'Einzahlen',v=>{const n=sgNum(v('a'));if(!(n>0))return 'Bitte einen Betrag eingeben.';apply(n);return null});}
+            else{const n=prompt(`Wie viel möchtest du zu „${x.name}“ einzahlen?`,String(x.monthlyRate||50));if(n!==null){const v=sgNum(n);if(v>0)apply(v)}}
             return;
           }
           if(editBtn){
@@ -22867,8 +22869,8 @@ window.__fhAFMonths=function(){const m=months();if(!m.length)return '';famI=Math
   return '<div class="fam" id="fhFam"><div class="fam-nav"><button type="button" data-fam="-1" aria-label="Vorheriger Monat"'+(famI<=0?' disabled':'')+'><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div><small>'+(x.current?'AKTUELL':'PROGNOSE')+' · '+(famI+1)+' VON '+m.length+'</small><b>'+esc(x.name)+'</b></div><button type="button" data-fam="1" aria-label="Nächster Monat"'+(famI>=m.length-1?' disabled':'')+'><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>'+
    '<div class="fam-amt">'+esc(eur(x.end))+'</div>'+(x.current?'<div class="fam-delta" style="color:#9aa3b8">Kontostand · ohne Einkauf und Zuhause</div>':'<div class="fam-delta" style="color:'+(dl>=0?'#5fe0a2':'#ff8a9b')+'">'+(dl>=0?'+ ':'− ')+esc(eur(Math.abs(dl)))+' im Monat</div>')+
    (x.current?'<div class="fam-rows fhaf-now" style="border-top:1px solid rgba(255,255,255,.08)">'+x.now+'</div>':'<div class="fam-rows"><span>Einnahmen <b style="color:#5fe0a2">+ '+esc(eur(si))+'</b></span><span>Ausgaben <b style="color:#ff8a9b">− '+esc(eur(so))+'</b></span></div>')+
-   (famI>0?'<button type="button" class="fam-more" data-fam-explain="'+famI+'">Woher kommt das?</button>':'')+'<button type="button" class="fam-more" data-fam-home style="background:transparent">Mit Geld zu Hause ansehen</button></div>'};
-document.addEventListener('click',e=>{const hb=e.target.closest&&e.target.closest('[data-fam-home]');if(hb){e.preventDefault();const m=months();const x=m[famI]||m[0];const home=window.__fhAFHome?window.__fhAFHome():0;
+   (famI>0?'<button type="button" class="fam-more" data-fam-explain="'+famI+'">Woher kommt das?</button>':'')+'<button type="button" class="fam-more" data-fam-home>📅 Tag für Tag ansehen</button></div>'};
+document.addEventListener('click',e=>{const hb=e.target.closest&&e.target.closest('[data-fam-home]');if(hb){e.preventDefault();if(typeof window.__fhDayView==='function'){window.__fhDayView(famI);return}const m=months();const x=m[famI]||m[0];const home=window.__fhAFHome?window.__fhAFHome():0;
   if(typeof window.__fhChooser==='function')window.__fhChooser('Konto + Zu Hause · '+x.name,[{icon:'🏦',title:'Konto: '+eur(x.end),sub:x.current?'heute':'voraussichtlich am Monatsende',run:()=>{}},{icon:'🏠',title:'Zu Hause: '+eur(home),sub:'Bargeld, wird in der Analyse nicht mitgerechnet',run:()=>{}},{icon:'＝',title:'Zusammen: '+eur(x.end+home),sub:'Einkaufsbudget ist nicht enthalten',run:()=>{}}]);return}
   const b=e.target.closest&&e.target.closest('[data-fam]');if(b){e.preventDefault();famI=Math.max(0,famI+Number(b.dataset.fam));const host=document.getElementById('fhFam');if(host){host.outerHTML=window.__fhAFMonths()}return}
   const x=e.target.closest&&e.target.closest('[data-fam-explain]');if(x){e.preventDefault();const i=Number(x.dataset.famExplain);const bar=document.querySelector('#fhAF [data-fha-m="'+Math.min(i,document.querySelectorAll('#swContent .fh-af-month').length-1)+'"]');if(bar)bar.dispatchEvent(new MouseEvent('click',{bubbles:true}))}},true);
@@ -23106,6 +23108,127 @@ setInterval(paint,1000);
 if(document.readyState==='complete')boot();else window.addEventListener('load',boot);
 })();
 </script>
+<style id="FH_V298_STYLE">
+/* V298: Tagesübersicht pro Monat */
+#fhDayView{position:fixed;inset:0;z-index:2147483600;background:#121317;color:#eef0f6;display:none;flex-direction:column;font-family:Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#fhDayView.open{display:flex}
+#fhDayView .dv-head{flex:none;display:flex;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 12px;border-bottom:1px solid rgba(255,255,255,.08);background:#16171b}
+#fhDayView .dv-head div{flex:1;min-width:0;text-align:center;display:flex;flex-direction:column;gap:2px}
+#fhDayView .dv-head small{font-size:11px;font-weight:800;letter-spacing:.06em;color:#9aa3b8}
+#fhDayView .dv-head b{font-size:18px}
+#fhDayView .dv-ib{flex:none;width:44px;height:44px;border-radius:22px;border:1px solid rgba(255,255,255,.12);background:#24262c;color:#fff;display:grid;place-items:center;cursor:pointer}
+#fhDayView .dv-ib:disabled{opacity:.3;cursor:default}
+#fhDayView .dv-ib:focus-visible{outline:2px solid #b3a8ff;outline-offset:2px}
+#fhDayView .dv-body{flex:1;overflow-y:auto;padding:14px 16px 20px;display:flex;flex-direction:column;gap:12px;max-width:640px;width:100%;margin:0 auto;box-sizing:border-box}
+#fhDayView .dv-body>*{flex:none}
+#fhDayView .dv-chip{font-size:13px!important;padding:0 12px!important}
+#fhDayView .dv-start{display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px;border-radius:16px;background:#1c1d21;border:1px solid rgba(255,255,255,.08)}
+#fhDayView .dv-start span{color:#9aa3b8;font-size:14px}
+#fhDayView .dv-start b{font-size:18px;font-variant-numeric:tabular-nums}
+#fhDayView .dv-day{border-radius:16px;background:#1c1d21;border:1px solid rgba(255,255,255,.08);overflow:hidden}
+#fhDayView .dv-dh{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font-size:13px;font-weight:800;color:#c4cad8;background:rgba(255,255,255,.03)}
+#fhDayView .dv-dh em{font-style:normal;font-weight:700;color:#9aa3b8}
+#fhDayView .dv-row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid rgba(255,255,255,.06)}
+#fhDayView .dv-ic{flex:none;width:36px;height:36px;border-radius:11px;background:#2a2c33;display:grid;place-items:center;font-size:17px;overflow:hidden}
+#fhDayView .dv-ic img{width:100%;height:100%;object-fit:cover}
+#fhDayView .dv-nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+#fhDayView .dv-nm b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fhDayView .dv-nm small{font-size:12px;color:#9aa3b8}
+#fhDayView .dv-amt{flex:none;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}
+#fhDayView .in{color:#5fe0a2}#fhDayView .out{color:#ff9a86}
+#fhDayView .dv-bal{display:flex;justify-content:space-between;padding:9px 14px;border-top:1px solid rgba(255,255,255,.06);font-size:13px;color:#9aa3b8}
+#fhDayView .dv-bal b{color:#eef0f6;font-variant-numeric:tabular-nums}
+#fhDayView .dv-bal b.neg{color:#ff8a9b}
+#fhDayView .dv-empty{padding:28px 16px;text-align:center;color:#9aa3b8;font-size:14px;border-radius:16px;border:1px dashed rgba(255,255,255,.12)}
+#fhDayView .dv-foot{flex:none;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(255,255,255,.08);background:#16171b}
+#fhDayView .dv-foot>div{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+#fhDayView .dv-end{display:flex;justify-content:space-between;align-items:baseline}
+#fhDayView .dv-end span{font-size:14px;color:#9aa3b8}
+#fhDayView .dv-end b{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+#fhDayView .dv-end b.neg{color:#ff8a9b}
+#fhDayView .dv-chips{display:flex;flex-wrap:wrap;gap:8px}
+#fhDayView .dv-chip{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid rgba(255,255,255,.16);background:transparent;color:#c4cad8;font:inherit;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+#fhDayView .dv-chip[aria-pressed="true"]{background:#f1f2f5;color:#111216;border-color:#f1f2f5}
+#fhDayView .dv-chip:focus-visible{outline:2px solid #b3a8ff;outline-offset:2px}
+#fhDayView .dv-total{display:flex;justify-content:space-between;font-size:14px;color:#c4cad8}
+#fhDayView .dv-total b{color:#fff;font-size:16px;font-variant-numeric:tabular-nums}
+</style>
+<div id="fhDayView" role="dialog" aria-modal="true" aria-label="Tagesübersicht"></div>
+<script id="FH_V298">
+/* V298: Ein Rechenweg für alle Monate. Jeder Monat startet mit dem voraussichtlichen Ende des Vormonats.
+   Enthalten: Einnahmen, Abos, feste Zahlungen, vorgemerkte und künftige Buchungen (nur Konto). */
+(function(){'use strict';
+const rd=(k,f)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?f:v}catch(e){return f}};
+const eur=n=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(n);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r2=n=>Math.round(n*100)/100;
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function today(){try{if(typeof window.__fhToday==='function'){const d=window.__fhToday();if(d instanceof Date&&!isNaN(d))return new Date(d.getFullYear(),d.getMonth(),d.getDate(),12)}}catch(e){}const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate(),12)}
+const isBank=a=>window.__fhIsBank?window.__fhIsBank(a):(!a||/^(bank|konto|sparkasse|girokonto)$/i.test(String(a)));
+const num=v=>{if(typeof v==='number')return v;const s=String(v==null?'':v).trim();if(/,/.test(s))return Number(s.replace(/\./g,'').replace(',','.'))||0;return Number(s)||0};
+const YEARLY=['yearly','annual','annually','jährlich','jaehrlich','1x jährlich','once a year'];
+function dueIn(x,y,m){const days=new Date(y,m+1,0).getDate();let dd=Number(x.billingDay||x.day);if(!(dd>=1&&dd<=31)){const s=x.startDate?new Date(x.startDate+'T12:00:00'):null;dd=s&&!isNaN(s)?s.getDate():1}
+  const f=String(x.frequency||x.interval||'monthly').toLowerCase();if(YEARLY.includes(f)){const s=x.startDate?new Date(x.startDate+'T12:00:00'):null;const bm=Number(x.billingMonth)||(s&&!isNaN(s)?s.getMonth()+1:1);if(m!==bm-1)return null}
+  return new Date(y,m,Math.min(dd,days),12)}
+function active(x,d){if(x.active===false||/inaktiv|inactive|pausiert|gekündigt/i.test(String(x.status||'')))return false;const st=x.startDate?new Date(x.startDate+'T12:00:00'):null,en=x.endDate?new Date(x.endDate+'T23:59:59'):null;if(st&&!isNaN(st)&&d<st)return false;if(en&&!isNaN(en)&&d>en)return false;return true}
+function bankNow(){try{if(typeof window.__fhAFBank==='function'){const v=window.__fhAFBank();if(isFinite(v)&&document.getElementById('forecastBank'))return v}}catch(e){}const a=rd('financehub_accounts_v1',{})||{};return Number(a.Bank)||0}
+/* Alle Monate auf einmal rechnen (0 = aktueller Monat) */
+function plans(n){n=n||12;const t=today(),tx=rd('financehub_transactions_v1',[])||[],subs=rd('financehub_subscriptions_v1',[])||[],inc=rd('financehub_income_v1',[])||[];
+  const rates=(rd('financehub_installments_v1',[])||[]).filter(r=>String(r.kind||'').toLowerCase()==='constant'||((num(r.target))<=0&&num(r.monthlyRate)>0));
+  const booked=(src,idf,id,d)=>tx.some(x=>x&&x.source===src&&String(x[idf]||'')===String(id||'')&&String(x.recurringOccurrence||x.date||'').slice(0,10)===iso(d));
+  const out=[];let start=bankNow();
+  for(let k=0;k<n;k++){const y=t.getFullYear()+Math.floor((t.getMonth()+k)/12),m=(t.getMonth()+k)%12;const m0=new Date(y,m,1,0),m1=new Date(y,m+1,0,23,59);const ev=[];
+    const add=(d,name,amount,kind,icon)=>{if(d>t&&d>=m0&&d<=m1)ev.push({d,name,amount:r2(amount),kind,icon})};
+    inc.forEach(x=>{if(!isBank(x.account))return;const d=dueIn(x,y,m);if(d&&active(x,d)&&!booked('income','incomeId',x.id,d))add(d,x.name||'Einnahme',Math.abs(num(x.amount)),'Einnahme','💶')});
+    subs.forEach(x=>{if(!isBank(x.account))return;const d=dueIn(x,y,m);if(d&&active(x,d)&&!booked('subscription','subscriptionId',x.id,d))add(d,x.name||'Abo',-Math.abs(num(x.amount)),'Abo','🔁')});
+    rates.forEach(x=>{if(!isBank(x.account))return;const d=dueIn(x,y,m);if(d&&active(x,d)&&!booked('constant_payment','constantPaymentId',x.id,d))add(d,x.name||'Zahlung',-Math.abs(num(x.monthlyRate)),'Feste Zahlung','📆')});
+    tx.forEach(x=>{const d=new Date(String(x.date||'').slice(0,10)+'T12:00:00');if(isNaN(d))return;const ty=String(x.type||'').toLowerCase(),a=Math.abs(num(x.amount));
+      if(ty==='transfer'){const f=x.fromAccount||x.account,to=x.toAccount;if(isBank(f)&&!isBank(to))add(d,x.name||'Umbuchung',-a,'Umbuchung','↔️');else if(!isBank(f)&&isBank(to))add(d,x.name||'Umbuchung',a,'Umbuchung','↔️');return}
+      if(!isBank(x.account))return;add(d,x.name||'Buchung',ty==='income'?a:-a,'Buchung','🧾')});
+    if(typeof window.__fhPendingInMonth==='function')window.__fhPendingInMonth(k).forEach(p=>{const d=new Date(String(p.date).slice(0,10)+'T12:00:00');const a=Math.abs(num(p.amount));add(d,p.name||'Vorgemerkt',p.type==='income'?a:-a,'Vorgemerkt','⏳')});
+    ev.sort((a,b)=>a.d-b.d||b.amount-a.amount);
+    const end=r2(start+ev.reduce((s,e)=>s+e.amount,0));
+    out.push({k,y,m,name:m0.toLocaleDateString('de-DE',{month:'long',year:'numeric'}),start:r2(start),events:ev,end});start=end}
+  return out}
+window.__fhDayPlans=plans;
+/* Die Prognose (Diagramm und Monate) nutzt dieselbe Rechnung */
+window.__fhForecast=function(){return plans(12).map(p=>p.k===0?{name:p.name,end:p.start,items:[],current:true,monthEnd:p.end}:{name:p.name,end:p.end,items:p.events.map(e=>({name:e.name,amount:e.amount})),current:false})};
+const prevCalc=window.__fhMonthEndCalc;
+window.__fhMonthEndCalc=function(){let r={};try{r=prevCalc?prevCalc():{}}catch(e){}const p=plans(1)[0];r.cur=p.start;r.ei=r2(p.events.filter(e=>e.amount>0).reduce((s,e)=>s+e.amount,0));r.eo=r2(-p.events.filter(e=>e.amount<0).reduce((s,e)=>s+e.amount,0));r.end=p.end;return r};
+
+/* ---------- Tagesübersicht (Vollbild) ---------- */
+const OPT='financehub_dayview_opts_v1';
+const view=document.getElementById('fhDayView');let cur=0,lastSig='',lastFocus=null;
+const lent=()=>(rd('financehub_borrowed_money_v1',[])||[]).reduce((s,x)=>s+Math.max(0,num(x.amount)-num(x.paid)),0);
+const home=()=>{try{if(typeof window.__fhAFHome==='function'&&document.getElementById('forecastHome'))return window.__fhAFHome()}catch(e){}return Number((rd('financehub_accounts_v1',{})||{}).Zuhause)||0};
+function icon(e){try{const m=window.__fhIconFor&&window.__fhIconFor(e.name);if(m&&m.img)return '<img src="'+esc(m.img)+'" alt="">';if(m&&m.emoji)return esc(m.emoji)}catch(x){}return e.icon}
+const svg=d=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
+function html(){const all=plans(12),p=all[cur];const o=rd(OPT,{})||{};const h=r2(home()),l=r2(lent());
+  let body='<div class="dv-start"><span>'+(cur===0?'Kontostand heute':'Start (Ende '+esc(all[cur-1].name.split(' ')[0])+')')+'</span><b>'+esc(eur(p.start))+'</b></div>';
+  if(!p.events.length)body+='<div class="dv-empty">'+(cur===0?'Bis zum Monatsende ist nichts mehr geplant.':'In diesem Monat ist nichts geplant.')+'</div>';
+  else{const days=[];p.events.forEach(e=>{const k=iso(e.d);let g=days.find(x=>x.k===k);if(!g){g={k,d:e.d,ev:[]};days.push(g)}g.ev.push(e)});let run=p.start;
+    days.forEach(g=>{const sum=g.ev.reduce((s,e)=>s+e.amount,0);run=r2(run+sum);
+      body+='<section class="dv-day"><div class="dv-dh"><span>'+esc(g.d.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'long'}))+'</span><em>'+(sum>=0?'+ ':'− ')+esc(eur(Math.abs(sum)))+'</em></div>'+
+        g.ev.map(e=>'<div class="dv-row"><span class="dv-ic" aria-hidden="true">'+icon(e)+'</span><span class="dv-nm"><b>'+esc(e.name)+'</b><small>'+esc(e.kind)+'</small></span><span class="dv-amt '+(e.amount>=0?'in':'out')+'">'+(e.amount>=0?'+ ':'− ')+esc(eur(Math.abs(e.amount)))+'</span></div>').join('')+
+        '<div class="dv-bal"><span>Kontostand danach</span><b'+(run<0?' class="neg"':'')+'>'+esc(eur(run))+'</b></div></section>'})}
+  const extra=(o.home?h:0)+(o.lent?l:0);const last=new Date(p.y,p.m+1,0);
+  const foot='<div><div class="dv-end"><span>Konto am '+esc(last.toLocaleDateString('de-DE',{day:'numeric',month:'long'}))+'</span><b'+(p.end<0?' class="neg"':'')+'>'+esc(eur(p.end))+'</b></div>'+
+    '<div class="dv-chips"><button type="button" class="dv-chip" data-dv-opt="home" aria-pressed="'+(!!o.home)+'">🏠 Zu Hause + '+esc(eur(h))+'</button>'+(l>0?'<button type="button" class="dv-chip" data-dv-opt="lent" aria-pressed="'+(!!o.lent)+'">🤝 Verliehen + '+esc(eur(l))+'</button>':'')+'</div>'+
+    (extra?'<div class="dv-total"><span>Zusammen</span><b>'+esc(eur(p.end+extra))+'</b></div>':'')+'</div>';
+  const head='<button type="button" class="dv-ib" data-dv-close aria-label="Schließen">'+svg('<path d="M6 6l12 12M18 6 6 18"/>')+'</button><button type="button" class="dv-ib" data-dv-m="-1" aria-label="Vorheriger Monat"'+(cur<=0?' disabled':'')+'>'+svg('<path d="M15 5l-7 7 7 7"/>')+'</button><div><small>'+(cur===0?'AKTUELLER MONAT':'PROGNOSE')+'</small><b>'+esc(p.name)+'</b></div><button type="button" class="dv-ib" data-dv-m="1" aria-label="Nächster Monat"'+(cur>=all.length-1?' disabled':'')+'>'+svg('<path d="M9 5l7 7-7 7"/>')+'</button><span style="width:44px;flex:none" aria-hidden="true"></span>';
+  return '<header class="dv-head">'+head+'</header><div class="dv-body">'+body+'</div><footer class="dv-foot">'+foot+'</footer>'}
+function paint(force){if(!view.classList.contains('open'))return;const h=html();if(!force&&h===lastSig)return;const b=view.querySelector('.dv-body'),st=b?b.scrollTop:0;lastSig=h;view.innerHTML=h;const nb=view.querySelector('.dv-body');if(nb&&!force)nb.scrollTop=st}
+window.__fhDayView=function(i){cur=Math.max(0,Math.min(11,Number(i)||0));lastFocus=document.activeElement;view.classList.add('open');document.body.classList.add('fh-dayview-open');lastSig='';paint(true);const c=view.querySelector('[data-dv-close]');c&&c.focus({preventScroll:true})};
+function close(){view.classList.remove('open');document.body.classList.remove('fh-dayview-open');view.innerHTML='';try{lastFocus&&lastFocus.focus({preventScroll:true})}catch(e){}}
+view.addEventListener('click',e=>{if(e.target.closest('[data-dv-close]')){close();return}const m=e.target.closest('[data-dv-m]');if(m){cur=Math.max(0,Math.min(11,cur+Number(m.dataset.dvM)));paint(true);return}
+  const o=e.target.closest('[data-dv-opt]');if(o){const s=rd(OPT,{})||{};s[o.dataset.dvOpt]=!s[o.dataset.dvOpt];try{localStorage.setItem(OPT,JSON.stringify(s))}catch(x){}paint(true)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&view.classList.contains('open'))close()});
+/* Neue Buchungen, Abos, Vormerkungen: sofort neu rechnen */
+['financehub-transactions-updated','financehub-pending-updated','financehub-ledger-refreshed','financehub-accounts-manually-saved','storage'].forEach(ev=>window.addEventListener(ev,()=>setTimeout(()=>paint(false),60)));
+setInterval(()=>paint(false),1500);
+})();
+</script>
+
 <div id="fhNavCurtain" aria-hidden="true"></div>
 <nav id="fhAppNav" aria-label="Hauptnavigation"></nav>
 <div id="fhMoreScrim"></div>
