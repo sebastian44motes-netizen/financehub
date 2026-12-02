@@ -101,7 +101,13 @@ Storage.prototype.setItem=function(k,v){
 try{Object.defineProperty(window,'__fhGroceryCanonicalBalance',{configurable:true,get(){try{const g=window.__fhGroceryAvail();return g==null?undefined:g}catch(e){return undefined}},set(){}})}catch(e){}
 const GIDS=new Set(['accGrocery','forecastGrocery','balanceGrocery','v27Grocery']);
 const TD=Object.getOwnPropertyDescriptor(Node.prototype,'textContent');
-if(TD&&TD.set)Object.defineProperty(Node.prototype,'textContent',{configurable:true,enumerable:TD.enumerable,get:TD.get,set(v){if(this.id&&GIDS.has(this.id)){try{const g=window.__fhGroceryAvail();if(g!=null)v=new Intl.NumberFormat('de-DE',{style:'currency',currency:(LS.getItem('financehub_currency_v1')||'EUR')}).format(g)}catch(e){}}TD.set.call(this,v)}});
+const TIDS=new Set(['monthAvailable','forecastTotal','v26Available']);
+const fmtE=g=>new Intl.NumberFormat('de-DE',{style:'currency',currency:(LS.getItem('financehub_currency_v1')||'EUR')}).format(g);
+const pnum=t=>{const n=Number(String(t||'').replace(/[^0-9,.\-−]/g,'').replace('−','-').replace(/\./g,'').replace(',','.'));return isFinite(n)?n:null};
+function totalNow(){const g=window.__fhGroceryAvail();if(g==null)return null;const be=document.getElementById('forecastBank'),he=document.getElementById('forecastHome');const a=JSON.parse(LS.getItem('financehub_accounts_v1')||'{}')||{};
+  const b=be?pnum(TD.get.call(be)):null,h=he?pnum(TD.get.call(he)):null;return Math.round(((b!=null?b:Number(a.Bank)||0)+g+(h!=null?h:Number(a.Zuhause)||0))*100)/100}
+if(TD&&TD.set)Object.defineProperty(Node.prototype,'textContent',{configurable:true,enumerable:TD.enumerable,get:TD.get,set(v){if(this.nodeType===1&&this.id&&GIDS.has(this.id)){try{const g=window.__fhGroceryAvail();if(g!=null)v=fmtE(g)}catch(e){}}
+  else if(this.nodeType===1&&((this.id&&TIDS.has(this.id))||(this.hasAttribute&&this.hasAttribute('data-fh-dashboard-total')))){try{const t=totalNow();if(t!=null)v=fmtE(t)}catch(e){}}TD.set.call(this,v)}});
 try{roll()}catch(e){}
 })();
 </script>
