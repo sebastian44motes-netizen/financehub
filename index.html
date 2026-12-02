@@ -23235,6 +23235,177 @@ setInterval(()=>paint(false),1500);
 })();
 </script>
 
+<style id="FH_V300_STYLE">
+/* V300: Monatsbericht im Postfach */
+.fhr{display:flex;flex-direction:column;gap:12px;margin:4px 0 14px}
+.fhr-hero{border-radius:20px;padding:18px;background:linear-gradient(135deg,#2a2c33,#1c1d21);border:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:6px}
+.fhr-hero small{font-size:12px;font-weight:800;letter-spacing:.06em;color:#9aa3b8}
+.fhr-hero b{font-size:32px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.fhr-hero span{font-size:14px;color:#c4cad8}
+.fhr-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fhr-k{border-radius:16px;padding:12px 14px;background:#1c1d21;border:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:3px}
+.fhr-k small{font-size:12px;color:#9aa3b8}
+.fhr-k b{font-size:18px;font-variant-numeric:tabular-nums}
+.fhr-k em{font-style:normal;font-size:12px;color:#9aa3b8}
+.fhr-in{color:#5fe0a2}.fhr-out{color:#ff9a86}
+.fhr-box{border-radius:18px;background:#1c1d21;border:1px solid rgba(255,255,255,.08);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.fhr-box h3{margin:0;font-size:15px;font-weight:800}
+.fhr-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:14px}
+.fhr-bar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fhr-bar b{font-variant-numeric:tabular-nums}
+.fhr-bar i{grid-column:1 / -1;display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.fhr-bar i u{display:block;height:100%;border-radius:3px;background:#ff9a86}
+.fhr-weeks{display:flex;align-items:flex-end;gap:8px;height:90px}
+.fhr-weeks div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.fhr-weeks u{display:block;width:100%;border-radius:6px 6px 3px 3px;background:#8b7bff;min-height:3px}
+.fhr-weeks small{font-size:11px;color:#9aa3b8}
+.fhr-note{font-size:13px;color:#9aa3b8;line-height:1.5;margin:0}
+/* Benachrichtigungen in den Einstellungen */
+#fhNotifyCard{order:-1;display:flex;flex-direction:column;gap:10px;background:#1c1d21;border:1px solid rgba(255,255,255,.08);border-radius:22px;padding:18px;color:#eef0f6}
+html.fh-mobile-mode body.fh-mobile-mode.fh-ctabs[data-fh-csec="einst"]:not([data-fh-ctab="allg"]) #fhNotifyCard{display:none!important}
+#fhNotifyCard h3{margin:0;font-size:17px;font-weight:800}
+#fhNotifyCard p{margin:0;font-size:13px;line-height:1.5;color:#9aa3b8}
+#fhNotifyCard label.fn-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.06);font-size:15px;cursor:pointer}
+#fhNotifyCard label.fn-row span{display:flex;flex-direction:column;gap:2px}
+#fhNotifyCard label.fn-row small{font-size:12px;color:#9aa3b8}
+#fhNotifyCard input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28px;border-radius:14px;background:#3a3d45;position:relative;cursor:pointer;transition:background .15s}
+#fhNotifyCard input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:11px;background:#fff;transition:transform .15s}
+#fhNotifyCard input[type=checkbox]:checked{background:#8b7bff}
+#fhNotifyCard input[type=checkbox]:checked::after{transform:translateX(18px)}
+#fhNotifyCard input[type=checkbox]:focus-visible{outline:2px solid #b3a8ff;outline-offset:2px}
+#fhNotifyCard select,#fhNotifyCard input[type=number]{height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:#121317;color:#eef0f6;font:inherit;font-size:14px;padding:0 10px}
+#fhNotifyCard input[type=number]{width:90px}
+#fhNotifyCard .fn-btn{min-height:48px;border-radius:14px;border:0;background:#f1f2f5;color:#111216;font:inherit;font-size:15px;font-weight:800;cursor:pointer}
+#fhNotifyCard .fn-btn.quiet{background:#2a2c33;color:#fff;border:1px solid rgba(255,255,255,.14)}
+#fhNotifyCard .fn-state{font-size:13px;color:#9aa3b8}
+#fhNotifyCard .fn-state.ok{color:#5fe0a2}#fhNotifyCard .fn-state.warn{color:#ffb38a}
+</style>
+<script id="FH_V300">
+(function(){'use strict';
+const B=document.body;
+const rd=(k,f)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?f:v}catch(e){return f}};
+const wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const eur=n=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(n);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{if(typeof v==='number')return v;const s=String(v==null?'':v).trim();if(/,/.test(s))return Number(s.replace(/\./g,'').replace(',','.'))||0;return Number(s)||0};
+const r2=n=>Math.round(n*100)/100;
+function today(){try{if(typeof window.__fhToday==='function'){const d=window.__fhToday();if(d instanceof Date&&!isNaN(d))return new Date(d.getFullYear(),d.getMonth(),d.getDate(),12)}}catch(e){}const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate(),12)}
+
+/* =========================================================
+   1) Zurück-Taste am Handy: innerhalb der App zurück statt App schließen
+   ========================================================= */
+const cover=()=>{const c=document.getElementById('financeBookCover');return !!c&&!c.classList.contains('hidden')&&getComputedStyle(c).display!=='none'};
+const OVER=/\bfh-(txsheet|chooser|form|ksheet|bmsheet|iconsheet|info|more|dayview)-open\b/;
+function overlayOpen(){if(OVER.test(B.className))return true;return [...document.querySelectorAll('.fh101-modal-back,#fhV66DialogOverlay,.data-modal-back,#groceryPlanBack')].some(m=>m.offsetWidth>0&&getComputedStyle(m).display!=='none'&&getComputedStyle(m).visibility!=='hidden')}
+function section(){if(cover())return 'Start';return B.dataset.fhSec||(document.getElementById('swTitle')||{}).textContent||'?'}
+const atRoot=()=>!overlayOpen()&&section()==='Start'&&!B.classList.contains('fh-inbox-open');
+let guard=false,ignore=0;const stack=[];let lastSec=null;
+function track(){const s=section();if(s!==lastSec){if(lastSec&&s!=='Start'&&stack[stack.length-1]!==lastSec)stack.push(lastSec);if(s==='Start')stack.length=0;lastSec=s;if(stack.length>20)stack.shift()}
+  if(B.classList.contains('fh-inbox-open'))return;
+  if(!atRoot()&&!guard){try{history.pushState({fhg:1},'');guard=true}catch(e){}}}
+setInterval(track,350);document.addEventListener('click',()=>setTimeout(track,80),true);
+function closeOverlay(){const first=document.querySelector('#fhDayView.open [data-dv-close],body.fh-form-open #fhFormSheet [data-ff-close]');if(first){first.click();return}
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  setTimeout(()=>{if(!overlayOpen())return;const btn=document.querySelector('#fhDayView.open [data-dv-close],#fhFormSheet [data-ff-close],[data-ch-close],[data-fhx-close],[data-fhk-close],[data-fhb-close],[data-fhi-close],[data-fi-close]');
+    if(btn){btn.click();return}if(B.classList.contains('fh-more-open')){const s=document.getElementById('fhMoreScrim');s&&s.click();return}
+    const m=[...document.querySelectorAll('.fh101-modal-back,#fhV66DialogOverlay,.data-modal-back,#groceryPlanBack')].find(x=>x.offsetWidth>0);if(m){const c=m.querySelector('[class*=close],[aria-label*=chließen],[data-close]');if(c)c.click();else m.style.display='none'}},40)}
+function goBack(){if(overlayOpen()){closeOverlay();return}
+  const s=section();if(s==='Start')return;let prev=stack.pop();while(prev&&prev===s)prev=stack.pop();
+  if(typeof window.__fhAppNavGo==='function')window.__fhAppNavGo(prev&&prev!=='?'?prev:'Start');lastSec=prev||'Start'}
+window.addEventListener('popstate',e=>{const st=e.state||{};if(st.fhInbox||B.classList.contains('fh-inbox-open'))return;if(st.fhg)return;
+  if(ignore>0){ignore--;return}guard=false;goBack();setTimeout(track,200)});
+
+/* =========================================================
+   2) Monatsbericht als richtige Übersicht im Postfach
+   ========================================================= */
+const MONTHS=['januar','februar','märz','april','mai','juni','juli','august','september','oktober','november','dezember'];
+function parseMonth(s){const m=String(s||'').toLowerCase().match(/([a-zä]+)\s+(\d{4})/);if(!m)return null;const i=MONTHS.indexOf(m[1]);return i<0?null:{y:+m[2],m:i}}
+function txIn(y,m){const tx=rd('financehub_transactions_v1',[])||[];return tx.filter(x=>{const d=String(x.date||'').slice(0,7);return d===y+'-'+String(m+1).padStart(2,'0')&&String(x.type||'').toLowerCase()!=='transfer'})}
+function sums(list){let i=0,o=0;list.forEach(x=>{const a=Math.abs(num(x.amount));if(String(x.type).toLowerCase()==='income')i+=a;else o+=a});return {i:r2(i),o:r2(o)}}
+const CAT=x=>{const s=String(x.source||'');if(s==='subscription')return 'Abos';if(s==='constant_payment'||s==='installment')return 'Raten & feste Zahlungen';if(/einkauf/i.test(String(x.account||''))||/einkauf/i.test(String(x.name||'')))return 'Einkauf';return 'Sonstiges'};
+window.__fhReportHtml=function(y,m){const list=txIn(y,m),s=sums(list),pd=new Date(y,m-1,1),p=sums(txIn(pd.getFullYear(),pd.getMonth()));const net=r2(s.i-s.o);
+  const out=list.filter(x=>String(x.type).toLowerCase()!=='income');
+  const byName={};out.forEach(x=>{const k=String(x.name||'Ohne Namen').replace(/\s+–\s+Woche\s+\d+/i,'').trim();byName[k]=(byName[k]||0)+Math.abs(num(x.amount))});
+  const top=Object.entries(byName).sort((a,b)=>b[1]-a[1]).slice(0,5);const max=top.length?top[0][1]:1;
+  const cats={};out.forEach(x=>{const c=CAT(x);cats[c]=(cats[c]||0)+Math.abs(num(x.amount))});
+  const days=new Date(y,m+1,0).getDate(),wk=[0,0,0,0,0];out.forEach(x=>{const d=Number(String(x.date).slice(8,10))||1;wk[Math.min(4,Math.floor((d-1)/7))]+=Math.abs(num(x.amount))});
+  const wmax=Math.max(1,...wk);const wl=[1,8,15,22,29].map((a,i)=>a+'.–'+(i===4?days:a+6)+'.');
+  const rate=s.i>0?Math.round((1-s.o/s.i)*100):null;const diff=p.o>0?Math.round((s.o-p.o)/p.o*100):null;
+  const goals=(rd('financehub_saving_goals_v1',[])||[]).reduce((t,g)=>t+(Array.isArray(g.payments)?g.payments.filter(x=>String(x.date||'').slice(0,7)===y+'-'+String(m+1).padStart(2,'0')).reduce((a,x)=>a+num(x.amount),0):0),0);
+  const gp=rd('financehub_grocery_budget_v2',null);let gs=0,gpf=0;if(gp&&Array.isArray(gp.entries))gp.entries.forEach(e=>{if(Number(e.year)===y&&Number(e.month)===m){const a=Math.abs(num(e.amount));if(String(e.category).toLowerCase()==='pfand')gpf+=a;else gs+=a}});
+  const name=new Date(y,m,1).toLocaleDateString('de-DE',{month:'long',year:'numeric'});
+  if(!list.length)return '<div class="fhr"><p class="fhr-note">Für '+esc(name)+' sind keine Buchungen gespeichert.</p></div>';
+  return '<div class="fhr"><div class="fhr-hero"><small>ÜBRIG IM '+esc(name.toUpperCase())+'</small><b class="'+(net>=0?'fhr-in':'fhr-out')+'">'+(net>=0?'+ ':'− ')+esc(eur(Math.abs(net)))+'</b><span>'+(rate===null?'Keine Einnahmen in diesem Monat.':rate>=0?'Du hast '+rate+' % deiner Einnahmen behalten.':'Du hast '+Math.abs(rate)+' % mehr ausgegeben als eingenommen.')+'</span></div>'+
+   '<div class="fhr-grid"><div class="fhr-k"><small>Einnahmen</small><b class="fhr-in">+ '+esc(eur(s.i))+'</b><em>'+(p.i?'Vormonat '+esc(eur(p.i)):'&nbsp;')+'</em></div><div class="fhr-k"><small>Ausgaben</small><b class="fhr-out">− '+esc(eur(s.o))+'</b><em>'+(diff===null?'&nbsp;':(diff>0?'▲ ':'▼ ')+Math.abs(diff)+' % zum Vormonat')+'</em></div>'+
+   (gs||gpf?'<div class="fhr-k"><small>Einkauf</small><b>'+esc(eur(r2(gs-gpf)))+'</b><em>Pfand zurück: '+esc(eur(gpf))+'</em></div>':'')+(goals?'<div class="fhr-k"><small>Gespart</small><b class="fhr-in">'+esc(eur(r2(goals)))+'</b><em>auf Sparziele</em></div>':'')+'</div>'+
+   '<div class="fhr-box"><h3>Ausgaben pro Woche</h3><div class="fhr-weeks">'+wk.slice(0,days>28?5:4).map((v,i)=>'<div><u style="height:'+Math.max(3,v/wmax*70).toFixed(0)+'px" title="'+esc(eur(v))+'"></u><small>'+wl[i]+'</small></div>').join('')+'</div></div>'+
+   (top.length?'<div class="fhr-box"><h3>Größte Ausgaben</h3>'+top.map(([n,v])=>'<div class="fhr-bar"><span>'+esc(n)+'</span><b>'+esc(eur(v))+'</b><i><u style="width:'+(v/max*100).toFixed(0)+'%"></u></i></div>').join('')+'</div>':'')+
+   '<div class="fhr-box"><h3>Wofür das Geld ging</h3>'+Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,v])=>'<div class="fhr-bar"><span>'+esc(c)+'</span><b>'+esc(eur(r2(v)))+' · '+Math.round(v/Math.max(1,s.o)*100)+' %</b></div>').join('')+'</div></div>'};
+const prevBox=window.__fhRateBox;
+window.__fhRateBox=function(m){let h='';try{h=typeof prevBox==='function'?prevBox(m)||'':''}catch(e){}if(m&&/Monatsüberblick/.test(String(m.title||''))){const pm=parseMonth(m.subject)||(()=>{const d=new Date(m.date||Date.now());d.setMonth(d.getMonth()-1);return {y:d.getFullYear(),m:d.getMonth()}})();try{h+=window.__fhReportHtml(pm.y,pm.m)}catch(e){}}return h};
+/* Leere Zeile „Monat“ und Standardtext beim Bericht ausblenden */
+new MutationObserver(()=>{const r=document.querySelector('#fhInbox .ib-read');if(!r||!r.querySelector('.fhr'))return;const meta=r.querySelector('.ib-meta');if(meta&&meta.children.length===1&&/Monat/.test(meta.textContent))meta.style.display='none';const t=r.querySelector('.ib-text');if(t&&/ist verfügbar/.test(t.textContent))t.textContent='Hier ist deine Zusammenfassung.';const h=r.querySelector('h1');const mm=meta&&(meta.querySelector('b')||{}).textContent;if(h&&/verfügbar/.test(h.textContent))h.textContent='Monatsbericht'+(mm?' '+mm:'')}).observe(document.documentElement,{childList:true,subtree:true});
+
+/* =========================================================
+   3) Benachrichtigungen aufs Handy
+   ========================================================= */
+const NK='financehub_notify_settings_v1',SENT='fhnotify_sent_v1';/* Einstellungen gelten auf allen Geräten, Gesendetes nur hier */
+const DEF={on:false,abbuchung:true,lead:1,einnahme:true,vormerk:true,warn:true,limit:100,bericht:true};
+const cfg=()=>Object.assign({},DEF,rd(NK,{})||{});
+const sent=()=>new Set(rd(SENT,[])||[]);
+const canNotify=()=>'Notification' in window&&'serviceWorker' in navigator;
+function at9(d){const x=new Date(d);x.setHours(9,0,0,0);return x.getTime()}
+/* Was soll wann gemeldet werden? (nächste ~35 Tage) */
+function schedule(){const c=cfg(),out=[];if(typeof window.__fhDayPlans!=='function')return out;const t=today(),plans=window.__fhDayPlans(2),lim=new Date(t);lim.setDate(t.getDate()+35);
+  let warned=false;
+  plans.forEach(p=>{let run=p.start;p.events.forEach(e=>{run=r2(run+e.amount);if(e.d>lim)return;const ds=e.d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
+    if(e.amount<0&&e.kind!=='Vorgemerkt'&&c.abbuchung){const w=new Date(e.d);w.setDate(w.getDate()-c.lead);out.push({id:'ab:'+e.name+':'+e.d.toISOString().slice(0,10),when:at9(w),title:(c.lead===0?'Heute':c.lead===1?'Morgen':'In '+c.lead+' Tagen')+' wird '+e.name+' abgebucht',body:'− '+eur(Math.abs(e.amount))+' am '+ds+'. Danach voraussichtlich '+eur(run)+' auf dem Konto.'})}
+    if(e.amount<0&&e.kind==='Vorgemerkt'&&c.vormerk){out.push({id:'vm:'+e.name+':'+e.d.toISOString().slice(0,10),when:at9(e.d),title:'Vorgemerkt: '+e.name+' heute',body:'− '+eur(Math.abs(e.amount))+' wird heute verbucht.'})}
+    if(e.amount>0&&c.einnahme){out.push({id:'in:'+e.name+':'+e.d.toISOString().slice(0,10),when:at9(e.d),title:e.name+': Einnahme erwartet',body:'+ '+eur(e.amount)+' kommen heute aufs Konto.'})}
+    if(c.warn&&!warned&&run<c.limit){warned=true;const w=new Date(e.d);w.setDate(w.getDate()-3);out.push({id:'warn:'+e.d.toISOString().slice(0,7)+':'+c.limit,when:Math.max(Date.now(),at9(w)),title:'Achtung: Kontostand wird knapp',body:'Am '+ds+' sind voraussichtlich nur noch '+eur(run)+' auf dem Konto (Grenze '+eur(c.limit)+').'})}})});
+  if(c.bericht){const n=new Date(t.getFullYear(),t.getMonth()+1,1);const pm=new Date(t.getFullYear(),t.getMonth(),1);out.push({id:'rep:'+pm.toISOString().slice(0,7),when:at9(n),title:'Dein Monatsbericht ist da',body:'So lief der '+pm.toLocaleDateString('de-DE',{month:'long'})+'. Tippe zum Ansehen.',url:'?inbox'})}
+  return out}
+async function show(n){try{const reg=await navigator.serviceWorker.ready;await reg.showNotification(n.title,{body:n.body,tag:n.id,icon:'icons/icon-192.png',badge:'icons/icon-192.png',data:{url:n.url||'./'}})}catch(e){}}
+async function deliver(){const c=cfg();if(!c.on||!canNotify()||Notification.permission!=='granted')return;const s=sent(),now=Date.now(),list=schedule();
+  /* Liste für den Hintergrund (Service Worker) ablegen */
+  try{const cache=await caches.open('fh-notify');await cache.put('notify.json',new Response(JSON.stringify({list,sent:[...s]}),{headers:{'Content-Type':'application/json'}}))}catch(e){}
+  for(const n of list){if(n.when<=now&&!s.has(n.id)&&now-n.when<3*864e5){s.add(n.id);await show(n)}}
+  wr(SENT,[...s].slice(-400))}
+async function enable(){if(!canNotify())return 'Dieses Gerät oder dieser Browser unterstützt keine Benachrichtigungen.';
+  const p=await Notification.requestPermission();if(p!=='granted')return 'Benachrichtigungen wurden nicht erlaubt. Du kannst sie in den Einstellungen des Handys für FinanceHub freigeben.';
+  const c=cfg();c.on=true;wr(NK,c);
+  /* Bereits Fälliges nicht nachträglich melden */
+  const s=sent();schedule().forEach(n=>{if(n.when<=Date.now())s.add(n.id)});wr(SENT,[...s]);
+  try{const reg=await navigator.serviceWorker.ready;if(reg.periodicSync){const st=await navigator.permissions.query({name:'periodic-background-sync'}).catch(()=>({state:'denied'}));if(st.state==='granted')await reg.periodicSync.register('fh-notify',{minInterval:4*3600*1000})}}catch(e){}
+  await deliver();await show({id:'welcome',title:'Benachrichtigungen sind an',body:'So sehen Hinweise von FinanceHub aus.'});return ''}
+setInterval(deliver,60000);setTimeout(deliver,4000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(deliver,1500)});
+if(/[?&]inbox\b/.test(location.search))setTimeout(()=>{if(typeof window.__fhInboxOpen==='function')window.__fhInboxOpen()},1500);
+
+/* Karte in Einstellungen › Allgemein */
+let msg='';
+function card(){const c=cfg(),perm=canNotify()?Notification.permission:'unsupported';const live=c.on&&perm==='granted';
+  const row=(k,t,sub)=>'<label class="fn-row"><span>'+t+(sub?'<small>'+sub+'</small>':'')+'</span><input type="checkbox" data-fn="'+k+'"'+(c[k]?' checked':'')+(live?'':' disabled')+'></label>';
+  return '<h3>🔔 Benachrichtigungen</h3><p>Hinweise erscheinen wie bei einer normalen App auf dem Sperrbildschirm. Im Postfach der App stehen sie zusätzlich.</p>'+
+   (live?'<div class="fn-state ok">Aktiv auf diesem Gerät</div>':perm==='denied'?'<div class="fn-state warn">Im Handy blockiert. Unter Einstellungen › Apps › FinanceHub › Benachrichtigungen freigeben.</div>':'<button type="button" class="fn-btn" data-fn-on>Benachrichtigungen einschalten</button>')+
+   (msg?'<div class="fn-state warn">'+esc(msg)+'</div>':'')+
+   row('abbuchung','Abbuchungen','Abos und feste Zahlungen')+(live&&c.abbuchung?'<label class="fn-row"><span>Wann?</span><select data-fn-lead><option value="0"'+(c.lead===0?' selected':'')+'>Am selben Tag</option><option value="1"'+(c.lead===1?' selected':'')+'>Einen Tag vorher</option><option value="3"'+(c.lead===3?' selected':'')+'>Drei Tage vorher</option></select></label>':'')+
+   row('einnahme','Einnahmen','Am Tag, an dem Geld kommt')+row('vormerk','Vorgemerkte Buchungen','Am Tag der Buchung')+
+   row('warn','Kontostand wird knapp','Laut Prognose unter einer Grenze')+(live&&c.warn?'<label class="fn-row"><span>Grenze</span><span style="flex-direction:row;align-items:center;gap:6px"><input type="number" min="0" step="10" inputmode="numeric" value="'+c.limit+'" data-fn-limit> €</span></label>':'')+
+   row('bericht','Monatsbericht','Am 1. des Monats')+
+   (live?'<button type="button" class="fn-btn quiet" data-fn-test>Test-Benachrichtigung senden</button><button type="button" class="fn-btn quiet" data-fn-off>Ausschalten</button>':'')}
+let lastH='';
+function paintCard(){const g=document.querySelector('#swContent .fh-settings-grid');if(!g)return;let c=document.getElementById('fhNotifyCard');if(!c||c.parentElement!==g){c=c||document.createElement('section');c.id='fhNotifyCard';g.appendChild(c);lastH=''}
+  if(c.contains(document.activeElement)&&document.activeElement.matches('input[type=number]'))return;const h=card();if(h!==lastH){lastH=h;c.innerHTML=h}}
+setInterval(paintCard,1000);
+document.addEventListener('click',async e=>{const t=e.target.closest&&e.target.closest('#fhNotifyCard [data-fn-on],#fhNotifyCard [data-fn-off],#fhNotifyCard [data-fn-test]');if(!t)return;e.preventDefault();
+  if(t.hasAttribute('data-fn-on')){msg=await enable();lastH='';paintCard()}
+  else if(t.hasAttribute('data-fn-off')){const c=cfg();c.on=false;wr(NK,c);lastH='';paintCard()}
+  else{await show({id:'test-'+Date.now(),title:'Morgen wird Sky abgebucht',body:'− 19,99 € am Freitag. Danach voraussichtlich 1.252,00 € auf dem Konto.'})}},true);
+document.addEventListener('change',e=>{const i=e.target.closest&&e.target.closest('#fhNotifyCard [data-fn],#fhNotifyCard [data-fn-lead],#fhNotifyCard [data-fn-limit]');if(!i)return;const c=cfg();
+  if(i.dataset.fn)c[i.dataset.fn]=i.checked;else if(i.hasAttribute('data-fn-lead'))c.lead=Number(i.value);else c.limit=Math.max(0,Number(i.value)||0);wr(NK,c);lastH='';paintCard();deliver()},true);
+})();
+</script>
+
 <div id="fhNavCurtain" aria-hidden="true"></div>
 <nav id="fhAppNav" aria-label="Hauptnavigation"></nav>
 <div id="fhMoreScrim"></div>
