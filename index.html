@@ -92,7 +92,7 @@ window.__fhGroceryAvail=function(){const p=roll();if(!p)return null;const M=p.bu
 window.__fhGroceryBase=function(){const p=plan();return p?r2(p.baseBudget||p.budget):0};
 window.__fhGroceryStartMonth=function(rest){const p=roll();if(!p)return;p.budget=r2(Math.max(0,rest));p.budgetMonth=realYm();savePlan(p)};
 window.__fhGroceryAddBudget=function(a){const p=roll();if(!p)return;p.budget=r2((Number(p.budget)||0)+a);savePlan(p)};
-window.__fhSetGroceryBalance=function(val){const p=roll();if(!p)return;const now=window.__fhGroceryAvail();p.budget=r2((Number(p.budget)||0)+(Number(val)-now));savePlan(p)};
+window.__fhSetGroceryBalance=function(val){const p=roll();if(!p)return;const M=p.budgetMonth;p.budget=r2(Math.max(0,Number(val)-net(p.entries,ym=>ym===M)));savePlan(p)};
 /* Alle Stellen, die den Kontostand speichern, bekommen denselben Wert */
 Storage.prototype.setItem=function(k,v){
   if(this===LS&&(k===AK||k===BK)){try{const g=window.__fhGroceryAvail();if(g!=null){const o=JSON.parse(v);if(o&&typeof o==='object'){if(k===AK&&'Einkaufsbudget' in o||k===AK)o.Einkaufsbudget=g;if(k===BK&&o.balances)o.balances.Einkaufsbudget=g;v=JSON.stringify(o)}}}catch(e){}}
@@ -21985,7 +21985,7 @@ function save(){const v=String(sheet.querySelector('#fhkAmt').value||'').trim();
   const put=v=>{const i2=document.querySelector('#fhAccountList [data-aamount="'+openI+'"]'),b2=document.querySelector('#fhAccountList [data-asave="'+openI+'"]');if(!i2||!b2)return false;i2.value=String((Math.round(v*100)/100).toFixed(2)).replace('.',',');i2.dispatchEvent(new Event('input',{bubbles:true}));b2.click();return true};
   put(n);setTarget(openI,n);
   /* V275: Manche Bereiche (z. B. bezahlte Raten) werden vom Kontostand abgezogen. Damit am Ende genau der eingegebene Betrag angezeigt wird, wird die Differenz einmal ausgeglichen. */
-  setTimeout(()=>{const shown=(accounts().find(a=>a.i===String(openI))||{}).amt;let fixed=false;if(typeof shown==='number'&&Math.abs(shown-n)>0.004){put(n+(n-shown));fixed=true}
+  setTimeout(()=>{const shown=(accounts().find(a=>a.i===String(openI))||{}).amt;let fixed=false;const isG=/einkauf/i.test(((accounts().find(a=>a.i===String(openI))||{}).name)||'');if(!isG&&typeof shown==='number'&&Math.abs(shown-n)>0.004){put(n+(n-shown));fixed=true}
     setTimeout(()=>{lastSig='';tick(true);const now=(accounts().find(a=>a.i===String(openI))||{}).amt;const mm=sheet.querySelector('.fhk-msg');if(mm){const ok=typeof now==='number'&&Math.abs(now-n)<=0.004;mm.className='fhk-msg'+(ok?' ok':'');mm.textContent=ok?'Gespeichert.':'Gespeichert, angezeigt werden '+eur(now||0)+'.'}},fixed?300:10)},300)}
 /* V276: Eingegebener Kontostand bleibt bestehen. Rechnet die App später etwas ab, das schon im Kontostand enthalten war,
    wird die Differenz ausgeglichen – solange keine neue Buchung dazugekommen ist. */
@@ -21996,9 +21996,9 @@ function dataSig(){let t='',r='';try{const a=JSON.parse(localStorage.getItem('fi
   try{const b=JSON.parse(localStorage.getItem('financehub_installments_v1')||'[]');r=(Array.isArray(b)?b:[]).map(x=>[x.name,Number(x.paid)||0,Number(x.monthlyRate)||0].join('|')).sort().join(';')}catch(e){}return t+'#'+r}
 function accKey(name){let m={};try{m=JSON.parse(localStorage.getItem('financehub_accounts_v1')||'{}')||{}}catch(e){}const keys=Object.keys(m);const n=String(name).toLowerCase();
   const pick=keys.find(k=>k.toLowerCase()===n)||(/sparkasse|bank|giro/i.test(n)?'Bank':/haus/i.test(n)?'Zuhause':/einkauf/i.test(n)?'Einkaufsbudget':null);return pick&&m[pick]!=null?{key:pick,val:Number(m[pick])||0}:null}
-function setTarget(i,n){const x=accounts().find(a=>a.i===String(i));if(!x)return;const t=getT();t[x.name]={target:n,sig:dataSig(),tries:0};putT(t)}
+function setTarget(i,n){const x=accounts().find(a=>a.i===String(i));if(!x||/einkauf/i.test(x.name))return;const t=getT();t[x.name]={target:n,sig:dataSig(),tries:0};putT(t)}
 function enforce(){const t=getT();const names=Object.keys(t);if(!names.length)return;const sig=dataSig();let changed=false;
-  accounts().forEach(x=>{const e=t[x.name];if(!e)return;if(e.sig!==sig){delete t[x.name];changed=true;return}
+  accounts().forEach(x=>{const e=t[x.name];if(!e)return;if(e.sig!==sig||/einkauf/i.test(x.name)){delete t[x.name];changed=true;return}
     if(Math.abs(x.amt-e.target)>0.004&&e.tries<3){const k=accKey(x.name);const inp=document.querySelector('#fhAccountList [data-aamount="'+x.i+'"]'),btn=document.querySelector('#fhAccountList [data-asave="'+x.i+'"]');
       const base=k?k.val:num(inp&&inp.value);if(inp&&btn){inp.value=String((Math.round((base+(e.target-x.amt))*100)/100).toFixed(2)).replace('.',',');inp.dispatchEvent(new Event('input',{bubbles:true}));btn.click();e.tries++;changed=true}}});
   if(changed)putT(t)}
