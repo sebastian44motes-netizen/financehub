@@ -22966,13 +22966,17 @@ const jset=(k,v)=>{try{rawSet.call(LS,k,JSON.stringify(v))}catch(e){}};
 let device=LS.getItem(DEV);if(!device){device='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{rawSet.call(LS,DEV,device)}catch(e){}}
 let meta=jget(META,{});let state=jget(STATE,{});
 const saveMeta=()=>jset(META,meta),saveState=()=>jset(STATE,state);
+/* Logische Uhr: eine Änderung hier ist immer neuer als alles, was dieses Gerät schon gesehen hat – auch wenn die Uhren von Handy und PC nicht genau gleich gehen */
+let clock=Math.max(state.clock||0,...Object.values(meta).map(Number).filter(isFinite),0);
+function seen(t){t=Number(t)||0;if(t>clock){clock=t;state.clock=clock;saveState()}}
+function tick(){clock=Math.max(Date.now(),clock+1);state.clock=clock;saveState();return clock}
 const S={user:null,status:'off',msg:'',last:state.last||0,ready:false,api:null,unsub:null,applying:false,dirty:new Set(),timer:0,pendingReload:false,err:''};
 
 /* ---------- Änderungen auf diesem Gerät mitbekommen ---------- */
 Storage.prototype.setItem=function(k,v){const before=this===LS?LS.getItem(k):null;rawSet.call(this,k,v);
-  if(this===LS&&!S.applying&&synced(k)&&before!==String(v)){if(S.ready){meta[k]=Date.now();saveMeta();queue(k)}else if(!S.user){meta[k]=Date.now();saveMeta()}}};
+  if(this===LS&&!S.applying&&synced(k)&&before!==String(v)){if(S.ready){meta[k]=tick();saveMeta();queue(k)}else if(!S.user){meta[k]=tick();saveMeta()}}};
 Storage.prototype.removeItem=function(k){const had=this===LS&&LS.getItem(k)!==null;rawRemove.call(this,k);
-  if(this===LS&&!S.applying&&synced(k)&&had){if(S.ready){meta[k]=Date.now();saveMeta();queue(k)}else if(!S.user){meta[k]=Date.now();saveMeta()}}};
+  if(this===LS&&!S.applying&&synced(k)&&had){if(S.ready){meta[k]=tick();saveMeta();queue(k)}else if(!S.user){meta[k]=tick();saveMeta()}}};
 function queue(k){S.dirty.add(k);clearTimeout(S.timer);S.timer=setTimeout(flush,1200);paint()}
 
 /* ---------- Verbindung zu Firebase ---------- */
@@ -22999,7 +23003,7 @@ window.addEventListener('online',()=>{if(S.dirty.size)flush()});
 
 /* ---------- Daten aus der Cloud übernehmen ---------- */
 let firstSnap=true;
-async function onDocs(docs){const mains=docs.filter(d=>!/__\d+$/.test(d.id)&&synced(d.id));let changed=false;
+async function onDocs(docs){const mains=docs.filter(d=>!/__\d+$/.test(d.id)&&synced(d.id));let changed=false;mains.forEach(d=>seen(d.data.t));
   if(firstSnap){firstSnap=false;
     const cloudHas=mains.some(d=>!d.data.del);const initDone=state.init===S.user.uid;
     if(!initDone){const localKeys=Object.keys(LS).filter(synced);
@@ -23014,7 +23018,7 @@ async function onDocs(docs){const mains=docs.filter(d=>!/__\d+$/.test(d.id)&&syn
 async function apply(d,force){let val=null;if(d.data.del)val=null;else if(d.data.n)val=await S.api.chunks(S.user.uid,d.id,d.data.n);else val=d.data.v;
   const cur=LS.getItem(d.id);meta[d.id]=d.data.t||Date.now();saveMeta();if(cur===val)return false;
   S.applying=true;try{if(val==null)rawRemove.call(LS,d.id);else rawSet.call(LS,d.id,val)}catch(e){}S.applying=false;return true}
-async function uploadAll(){setStatus('busy','Lädt alle Daten hoch …');const t=Date.now();for(const k of Object.keys(LS).filter(synced)){meta[k]=meta[k]||t;await S.api.put(S.user.uid,k,LS.getItem(k),meta[k])}saveMeta();S.last=Date.now();state.last=S.last;saveState()}
+async function uploadAll(){setStatus('busy','Lädt alle Daten hoch …');const t=tick();for(const k of Object.keys(LS).filter(synced)){meta[k]=meta[k]||t;await S.api.put(S.user.uid,k,LS.getItem(k),meta[k])}saveMeta();S.last=Date.now();state.last=S.last;saveState()}
 function finishInit(){state.init=S.user.uid;saveState();S.ready=true;setStatus('on','');paint()}
 function ask(){return new Promise(res=>{const run=c=>()=>res(c);if(typeof window.__fhChooser==='function'){window.__fhChooser('Welche Daten sollen gelten?',[
    {icon:'☁️',title:'Daten aus der Cloud übernehmen',sub:'Empfohlen, wenn du schon auf einem anderen Gerät angemeldet bist. Ersetzt die Daten auf diesem Gerät.',run:run('cloud')},
@@ -23045,7 +23049,7 @@ function paint(){const g=document.querySelector('#swContent .fh-settings-grid');
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-fs]');if(!b)return;e.preventDefault();const a=b.dataset.fs;
   if(a==='in'){S.err='';setStatus('busy','');try{await loadApi();await S.api.signIn()}catch(err){S.err=(err&&err.code==='auth/unauthorized-domain')?'Diese Adresse ist in Firebase noch nicht freigegeben (Authentication → Einstellungen → Autorisierte Domains).':(err&&/popup-closed|cancelled/.test(err.code||''))?'':'Anmeldung fehlgeschlagen. Bitte noch einmal versuchen.';setStatus('off','')}}
   else if(a==='out'){if(!confirm('Abmelden? Die Daten bleiben auf diesem Gerät, werden aber nicht mehr abgeglichen.'))return;try{await S.api.signOut()}catch(err){}}
-  else if(a==='now'){Object.keys(LS).filter(synced).forEach(k=>{if(!meta[k]){meta[k]=Date.now()}});saveMeta();if(S.unsub){S.unsub();S.unsub=null}firstSnap=true;S.ready=false;start()}},true);
+  else if(a==='now'){Object.keys(LS).filter(synced).forEach(k=>{if(!meta[k]){meta[k]=tick()}});saveMeta();if(S.unsub){S.unsub();S.unsub=null}firstSnap=true;S.ready=false;start()}},true);
 
 /* ---------- Start ---------- */
 function start(){if(!S.user)return;setStatus('busy','Verbindet …');S.unsub=S.api.listen(S.user.uid,(docs)=>{onDocs(docs).catch(()=>setStatus('err','Abgleich fehlgeschlagen.'))},err=>{setStatus('err',err&&err.code==='permission-denied'?'Keine Berechtigung – bitte die Firestore-Regeln prüfen.':'Keine Verbindung. Änderungen werden später übertragen.')})}
