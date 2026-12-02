@@ -22969,14 +22969,19 @@ const saveMeta=()=>jset(META,meta),saveState=()=>jset(STATE,state);
 /* Logische Uhr: eine Änderung hier ist immer neuer als alles, was dieses Gerät schon gesehen hat – auch wenn die Uhren von Handy und PC nicht genau gleich gehen */
 let clock=Math.max(state.clock||0,...Object.values(meta).map(Number).filter(isFinite),0);
 function seen(t){t=Number(t)||0;if(t>clock){clock=t;state.clock=clock;saveState()}}
+/* Nur Änderungen, die du selbst machst, gelten als neu. Automatische Neuberechnungen beim Start überschreiben keine neueren Daten aus der Cloud. */
+let lastAct=0;['pointerdown','keydown','input','change','touchstart'].forEach(ev=>window.addEventListener(ev,()=>{lastAct=Date.now()},true));const byUser=()=>Date.now()-lastAct<8000;
+const applied=new Map();const PREV='fhsync_prev_v1';
 function tick(){clock=Math.max(Date.now(),clock+1);state.clock=clock;saveState();return clock}
 const S={user:null,status:'off',msg:'',last:state.last||0,ready:false,api:null,unsub:null,applying:false,dirty:new Set(),timer:0,pendingReload:false,err:''};
 
 /* ---------- Änderungen auf diesem Gerät mitbekommen ---------- */
-Storage.prototype.setItem=function(k,v){const before=this===LS?LS.getItem(k):null;rawSet.call(this,k,v);
-  if(this===LS&&!S.applying&&synced(k)&&before!==String(v)){if(S.ready){meta[k]=tick();saveMeta();queue(k)}else if(!S.user){meta[k]=tick();saveMeta()}}};
+Storage.prototype.setItem=function(k,v){const before=this===LS?LS.getItem(k):null;
+  if(this===LS&&!S.applying&&S.pendingReload&&applied.has(k)&&!byUser()&&String(v)!==applied.get(k)){return}/* alter Stand aus dem Speicher der Seite – Cloud-Stand behalten */
+  rawSet.call(this,k,v);
+  if(this===LS&&!S.applying&&synced(k)&&before!==String(v)){if(S.ready){meta[k]=tick();saveMeta();queue(k)}else if(byUser()||(!S.user&&state.init==null)){meta[k]=tick();saveMeta()}}};
 Storage.prototype.removeItem=function(k){const had=this===LS&&LS.getItem(k)!==null;rawRemove.call(this,k);
-  if(this===LS&&!S.applying&&synced(k)&&had){if(S.ready){meta[k]=tick();saveMeta();queue(k)}else if(!S.user){meta[k]=tick();saveMeta()}}};
+  if(this===LS&&!S.applying&&synced(k)&&had){if(S.ready){meta[k]=tick();saveMeta();queue(k)}else if(byUser()||(!S.user&&state.init==null)){meta[k]=tick();saveMeta()}}};
 function queue(k){S.dirty.add(k);clearTimeout(S.timer);S.timer=setTimeout(flush,1200);paint()}
 
 /* ---------- Verbindung zu Firebase ---------- */
@@ -23016,7 +23021,8 @@ async function onDocs(docs){const mains=docs.filter(d=>!/__\d+$/.test(d.id)&&syn
   for(const d of mains){if(d.data.d===device)continue;if((d.data.t||0)>(meta[d.id]||0))changed=(await apply(d,false))||changed}
   if(changed){S.last=Date.now();state.last=S.last;saveState();reloadSoon(false)}paint()}
 async function apply(d,force){let val=null;if(d.data.del)val=null;else if(d.data.n)val=await S.api.chunks(S.user.uid,d.id,d.data.n);else val=d.data.v;
-  const cur=LS.getItem(d.id);meta[d.id]=d.data.t||Date.now();saveMeta();if(cur===val)return false;
+  const cur=LS.getItem(d.id);meta[d.id]=d.data.t||Date.now();saveMeta();if(cur===val)return false;applied.set(d.id,val);
+  try{const pv=jget(PREV,null);const keep=pv&&Date.now()-pv.at<60000?pv:{at:Date.now(),v:{}};if(!(d.id in keep.v))keep.v[d.id]=cur;keep.at=Date.now();rawSet.call(LS,PREV,JSON.stringify(keep))}catch(e){}
   S.applying=true;try{if(val==null)rawRemove.call(LS,d.id);else rawSet.call(LS,d.id,val)}catch(e){}S.applying=false;return true}
 async function uploadAll(){setStatus('busy','Lädt alle Daten hoch …');const t=tick();for(const k of Object.keys(LS).filter(synced)){meta[k]=meta[k]||t;await S.api.put(S.user.uid,k,LS.getItem(k),meta[k])}saveMeta();S.last=Date.now();state.last=S.last;saveState()}
 function finishInit(){state.init=S.user.uid;saveState();S.ready=true;setStatus('on','');paint()}
@@ -23042,12 +23048,14 @@ function cardHtml(){const t=S.last?new Date(S.last).toLocaleString('de-DE',{day:
   if(!web())return '<h3>☁️ Sync zwischen Geräten</h3><p>Der Abgleich funktioniert in der installierten App über deine GitHub-Adresse, nicht in einer heruntergeladenen Datei.</p>';
   if(!S.user)return '<h3>☁️ Sync zwischen Geräten</h3><p>Melde dich auf allen Geräten mit demselben Google-Konto an. Danach sind Handy und PC automatisch immer auf dem gleichen Stand.</p>'+(S.err?'<p style="color:#ff9aa6">'+esc(S.err)+'</p>':'')+'<button type="button" class="primary" data-fs="in"'+(S.status==='busy'?' disabled':'')+'>'+G+'Mit Google anmelden</button>';
   const dot=S.status==='err'?'err':S.status==='busy'||!S.ready?'busy':'on';const line=S.msg||(!S.ready?'Verbindet …':'Aktiv'+(t?' · zuletzt '+t:''));
-  return '<h3>☁️ Sync zwischen Geräten</h3><div class="fs-status"><span class="fs-dot '+dot+'" aria-hidden="true"></span><div><b>'+esc(S.user.email||S.user.name)+'</b><small>'+esc(line)+'</small></div></div><p>Änderungen werden automatisch gespeichert und erscheinen nach wenigen Sekunden auf deinen anderen Geräten.</p><button type="button" data-fs="now">Jetzt abgleichen</button><button type="button" class="quiet" data-fs="out">Abmelden</button>'}
+  return '<h3>☁️ Sync zwischen Geräten</h3><div class="fs-status"><span class="fs-dot '+dot+'" aria-hidden="true"></span><div><b>'+esc(S.user.email||S.user.name)+'</b><small>'+esc(line)+'</small></div></div><p>Änderungen werden automatisch gespeichert und erscheinen nach wenigen Sekunden auf deinen anderen Geräten.</p><button type="button" data-fs="now">Jetzt abgleichen</button>'+(jget(PREV,null)?'<button type="button" class="quiet" data-fs="undo">Letzten Abgleich rückgängig</button>':'')+'<button type="button" class="quiet" data-fs="out">Abmelden</button>'}
 let lastHtml='';
 function paint(){const g=document.querySelector('#swContent .fh-settings-grid');if(!g)return;let c=document.getElementById('fhSyncCard');if(!c||c.parentElement!==g){c=c||document.createElement('section');c.id='fhSyncCard';c.className='fh-sync-card';g.appendChild(c);lastHtml=''}
   const h=cardHtml();if(h!==lastHtml){lastHtml=h;c.innerHTML=h}}
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-fs]');if(!b)return;e.preventDefault();const a=b.dataset.fs;
   if(a==='in'){S.err='';setStatus('busy','');try{await loadApi();await S.api.signIn()}catch(err){S.err=(err&&err.code==='auth/unauthorized-domain')?'Diese Adresse ist in Firebase noch nicht freigegeben (Authentication → Einstellungen → Autorisierte Domains).':(err&&/popup-closed|cancelled/.test(err.code||''))?'':'Anmeldung fehlgeschlagen. Bitte noch einmal versuchen.';setStatus('off','')}}
+  else if(a==='undo'){const pv=jget(PREV,null);if(!pv||!S.ready)return;if(!confirm('Den Stand vor dem letzten Abgleich vom anderen Gerät wiederherstellen? Das gilt dann auch auf deinen anderen Geräten.'))return;
+    Object.keys(pv.v).forEach(k=>{try{if(pv.v[k]==null)rawRemove.call(LS,k);else rawSet.call(LS,k,pv.v[k])}catch(e){}meta[k]=tick();S.dirty.add(k)});saveMeta();try{rawRemove.call(LS,PREV)}catch(e){}await flush();location.reload()}
   else if(a==='out'){if(!confirm('Abmelden? Die Daten bleiben auf diesem Gerät, werden aber nicht mehr abgeglichen.'))return;try{await S.api.signOut()}catch(err){}}
   else if(a==='now'){Object.keys(LS).filter(synced).forEach(k=>{if(!meta[k]){meta[k]=tick()}});saveMeta();if(S.unsub){S.unsub();S.unsub=null}firstSnap=true;S.ready=false;start()}},true);
 
