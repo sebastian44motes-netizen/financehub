@@ -97,6 +97,11 @@ window.__fhSetGroceryBalance=function(val){const p=roll();if(!p)return;const M=p
 Storage.prototype.setItem=function(k,v){
   if(this===LS&&(k===AK||k===BK)){try{const g=window.__fhGroceryAvail();if(g!=null){const o=JSON.parse(v);if(o&&typeof o==='object'){if(k===AK&&'Einkaufsbudget' in o||k===AK)o.Einkaufsbudget=g;if(k===BK&&o.balances)o.balances.Einkaufsbudget=g;v=JSON.stringify(o)}}}catch(e){}}
   return raw.call(this,k,v)};
+/* Jede Anzeige des Einkaufskontos zeigt denselben Wert */
+try{Object.defineProperty(window,'__fhGroceryCanonicalBalance',{configurable:true,get(){try{const g=window.__fhGroceryAvail();return g==null?undefined:g}catch(e){return undefined}},set(){}})}catch(e){}
+const GIDS=new Set(['accGrocery','forecastGrocery','balanceGrocery','v27Grocery']);
+const TD=Object.getOwnPropertyDescriptor(Node.prototype,'textContent');
+if(TD&&TD.set)Object.defineProperty(Node.prototype,'textContent',{configurable:true,enumerable:TD.enumerable,get:TD.get,set(v){if(this.id&&GIDS.has(this.id)){try{const g=window.__fhGroceryAvail();if(g!=null)v=new Intl.NumberFormat('de-DE',{style:'currency',currency:(LS.getItem('financehub_currency_v1')||'EUR')}).format(g)}catch(e){}}TD.set.call(this,v)}});
 try{roll()}catch(e){}
 })();
 </script>
@@ -5062,7 +5067,7 @@ section.grid > .card.chart-card > #balanceChart > #balanceSvg text[text-anchor="
     save(BASE,b);
     return b;
   }
-  function groceryCanonicalBalance(){
+  function groceryCanonicalBalance(){if(window.__fhGroceryAvail){const __g=window.__fhGroceryAvail();if(__g!=null)return __g}
     try{
       const raw=JSON.parse(localStorage.getItem('financehub_grocery_plan_v2')||'null');
       if(!raw || !Array.isArray(raw.weeks)) return null;
@@ -7212,7 +7217,7 @@ window.addEventListener('resize',closeMenu,{passive:true});
   const key=name=>{const n=String(name||'').trim().toLowerCase();if(n==='bank'||n==='sparkasse')return 'Bank';if(n==='einkaufsbudget'||n==='einkauf')return 'Einkaufsbudget';if(n==='zuhause'||n==='zu hause')return 'Zuhause';if(n==='amazon')return 'Amazon';if(n==='paysafecard')return 'Paysafecard';return null};
   const signed=t=>{const n=Math.abs(Number(t.amount)||0),ty=String(t.type||'expense').toLowerCase();return ty==='income'?n:-n};
   const tid=t=>String(t?.id??['legacy',t?.date||'',t?.name||'',Number(t?.amount)||0,t?.type||'expense',t?.account||'Bank'].join('|'));
-  const grocery=()=>{try{const s=read('financehub_grocery_budget_v2',null);if(s&&Array.isArray(s.entries)){let b=Number(s.budget)||0,e=0,p=0;s.entries.forEach(x=>{const n=Math.abs(Number(x.amount)||0);if(String(x.category||'').toLowerCase()==='pfand')p+=n;else e+=n});return Math.max(0,b-e+p)}const g=read('financehub_grocery_plan_v2',null);if(g&&Array.isArray(g.weeks)){let b=0,e=0,p=0,o=0;g.weeks.forEach(w=>{b+=Number(w.budget)||0;e+=Number(w.einkaeufe)||0;p+=Number(w.pfand)||0;o+=Number(w.sonstiges)||0});return Math.max(0,b-e-o+p)}}catch(e){}return null};
+  const grocery=()=>{if(window.__fhGroceryAvail){const __g=window.__fhGroceryAvail();if(__g!=null)return __g}try{const s=read('financehub_grocery_budget_v2',null);if(s&&Array.isArray(s.entries)){let b=Number(s.budget)||0,e=0,p=0;s.entries.forEach(x=>{const n=Math.abs(Number(x.amount)||0);if(String(x.category||'').toLowerCase()==='pfand')p+=n;else e+=n});return Math.max(0,b-e+p)}const g=read('financehub_grocery_plan_v2',null);if(g&&Array.isArray(g.weeks)){let b=0,e=0,p=0,o=0;g.weeks.forEach(w=>{b+=Number(w.budget)||0;e+=Number(w.einkaeufe)||0;p+=Number(w.pfand)||0;o+=Number(w.sonstiges)||0});return Math.max(0,b-e-o+p)}}catch(e){}return null};
   function recalc(){
     const real=iso(realToday()), cutoff=iso(selected()), all=Array.isArray(read(TX,[]))?read(TX,[]):[];
     let base=read(BASE,null);
@@ -12067,7 +12072,7 @@ main > section.grid:nth-of-type(2) .chart{
     if(t && t.id!=null && String(t.id)!=='') return String(t.id);
     return ['legacy',t?.date||'',t?.name||'',Number(t?.amount)||0,t?.type||'expense',t?.account||'Bank'].join('|');
   }
-  function groceryBalance(d){
+  function groceryBalance(d){if(window.__fhGroceryAvail){const __g=window.__fhGroceryAvail();if(__g!=null)return __g}
     // The Einkaufsbudget chapter is the single source of truth.
     // Pfand is a return/refund, never an expense.
     try{
