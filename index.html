@@ -84,21 +84,13 @@ function net(entries,test){let s=0;(entries||[]).forEach(e=>{if(!test(ymOf(e)))r
 function plan(){const p=rd(PK);return p&&Array.isArray(p.entries)?p:null}
 function savePlan(p){try{LS.setItem(PK,JSON.stringify(p))}catch(e){}}
 /* Monatswechsel / Umstellung: Rest aus dem alten Monat wird Startwert des neuen Monats */
-function roll(){const p=plan();if(!p)return null;const c=cur();
-  if(p.budgetMonth===c.ym)return p;
-  if(p.budgetMonth==null){/* Umstellung von älteren Versionen */
-    p.baseBudget=r2(p.baseBudget||p.budget);
-    const rest=Math.max(0,(Number(p.budget)||0)+net(p.entries,ym=>ym<c.ym));
-    let tx=[];try{tx=JSON.parse(LS.getItem('financehub_transactions_v1')||'[]')||[]}catch(e){}
-    const pre=c.y+'-'+String(c.m+1).padStart(2,'0');
-    const add=tx.filter(t=>String(t.type)==='transfer'&&String(t.toAccount||'')==='Einkaufsbudget'&&String(t.date||'').slice(0,7)===pre).reduce((s,t)=>s+Math.abs(Number(t.amount)||0),0);
-    p.budget=r2(rest+add);}
-  else if(p.budgetMonth<c.ym){const rest=Math.max(0,(Number(p.budget)||0)+net(p.entries,ym=>ym===p.budgetMonth));p.baseBudget=r2(p.baseBudget||p.budget);p.budget=r2(rest)}
-  else return p; /* Datum zurückgestellt: nichts verändern */
-  p.budgetMonth=c.ym;savePlan(p);return p}
+function realYm(){const d=new Date();return d.getFullYear()*12+d.getMonth()}
+/* Kein automatischer Monatswechsel mehr: ein neuer Monat beginnt nur über „Neuer Monat“. */
+function roll(){const p=plan();if(!p)return null;if(p.budgetMonth==null){p.baseBudget=r2(p.baseBudget||p.budget);const last=(p.entries||[]).reduce((m,e)=>Math.max(m,ymOf(e)),0);p.budgetMonth=last||realYm();savePlan(p)}return p}
 window.__fhGroceryRoll=roll;
-window.__fhGroceryAvail=function(){const p=plan();if(!p)return null;const c=cur();roll();const q=plan()||p;const b=Number(q.budget)||0;return r2(Math.max(0,b+net(q.entries,ym=>ym===c.ym)))};
+window.__fhGroceryAvail=function(){const p=roll();if(!p)return null;const M=p.budgetMonth;return r2(Math.max(0,(Number(p.budget)||0)+net(p.entries,ym=>ym===M)))};
 window.__fhGroceryBase=function(){const p=plan();return p?r2(p.baseBudget||p.budget):0};
+window.__fhGroceryStartMonth=function(rest){const p=roll();if(!p)return;p.budget=r2(Math.max(0,rest));p.budgetMonth=realYm();savePlan(p)};
 window.__fhGroceryAddBudget=function(a){const p=roll();if(!p)return;p.budget=r2((Number(p.budget)||0)+a);savePlan(p)};
 window.__fhSetGroceryBalance=function(val){const p=roll();if(!p)return;const now=window.__fhGroceryAvail();p.budget=r2((Number(p.budget)||0)+(Number(val)-now));savePlan(p)};
 /* Alle Stellen, die den Kontostand speichern, bekommen denselben Wert */
@@ -22833,7 +22825,7 @@ const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 function today(){try{if(typeof window.__fhToday==='function'){const d=window.__fhToday();if(d instanceof Date&&!isNaN(d))return new Date(d.getFullYear(),d.getMonth(),d.getDate(),12)}}catch(e){}const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate(),12)}
 const ch=(t,o)=>{if(typeof window.__fhChooser==='function')window.__fhChooser(t,o)};
 /* ===== Einkauf: Neuer Monat mit Restgeld und Herkunft ===== */
-window.__fhNewMonthFlow=function(){const budget=window.__fhGroceryBase?window.__fhGroceryBase():0;
+window.__fhNewMonthFlow=function(){const budget=window.__fhGroceryBase?window.__fhGroceryBase():0;const start=r=>{if(window.__fhGroceryStartMonth)window.__fhGroceryStartMonth(r)};
   const rest=Math.max(0,window.__fhGroceryAvail?window.__fhGroceryAvail()||0:0);const fire=(...n)=>n.forEach(x=>{try{window.dispatchEvent(new Event(x))}catch(e){}});
   const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
   const transfer=(src,amount)=>{const acc=rd('financehub_accounts_v1',{})||{};const have=Number(acc[src])||0;if(amount<=0)return null;if(amount>have+0.004)return 'Auf '+(src==='Bank'?'dem Konto':'Zu Hause')+' sind nur '+eur(have)+'.';
@@ -22845,9 +22837,9 @@ window.__fhNewMonthFlow=function(){const budget=window.__fhGroceryBase?window.__
     ch(carry>0?'Woher kommt der Rest?':'Woher kommt das Geld?',[{icon:'🏦',title:'Vom Konto',sub:'Verfügbar: '+eur(Number(acc.Bank)||0),run:()=>ask('Bank')},{icon:'🏠',title:'Von Zu Hause',sub:'Verfügbar: '+eur(Number(acc.Zuhause)||0),run:()=>ask('Zuhause')}].concat(carry>0?[{icon:'✓',title:'Nichts dazu',sub:'Nur mit dem übrigen Geld starten',run:()=>{}}]:[]))};
   const toGoal=()=>{const goals=rd('financehub_saving_goals_v1',[])||[];if(!goals.length){ch('Kein Sparziel vorhanden',[{icon:'🎯',title:'Sparziel anlegen',sub:'Danach kannst du das Restgeld dort sparen',run:()=>{if(window.__fhAppNavGo)window.__fhAppNavGo('Sparziele');setTimeout(()=>window.__fhGoalAdd&&window.__fhGoalAdd(),900)}}]);return}
     ch('Für welches Sparziel?',goals.map((g,i)=>({icon:'🎯',title:g.name||'Sparziel',sub:eur(Number(g.paid)||0)+' von '+eur(Number(g.target)||0),run:()=>window.__fhForm('Auf „'+(g.name||'Sparziel')+'“ sparen',[{id:'a',label:'Betrag (€), höchstens '+eur(rest),inputmode:'decimal',value:String(rest.toFixed(2)).replace('.',',')}],'Sparen und neuen Monat starten',v=>{const a=Math.min(rest,Number(String(v('a')).replace(/\./g,'').replace(',','.'))||0);if(a<=0)return 'Bitte einen Betrag eingeben.';
-      const gs=rd('financehub_saving_goals_v1',[]);gs[i].paid=(Number(gs[i].paid)||0)+a;gs[i].payments=Array.isArray(gs[i].payments)?gs[i].payments:[];gs[i].payments.push({amount:a,date:iso(today()),kind:'grocery-surplus'});save('financehub_saving_goals_v1',gs);{if(window.__fhGroceryAddBudget)window.__fhGroceryAddBudget(-a);const ac=rd('financehub_accounts_v1',{})||{};save('financehub_accounts_v1',ac)}fire('financehub-goals-updated','financehub-accounts-manually-saved');setTimeout(()=>fund(rest-a),350);return null})})))};
-  if(rest>0.004)ch(eur(rest)+' übrig – wohin damit?',[{icon:'🎯',title:'Für ein Sparziel nutzen',sub:'Den Rest auf ein Sparziel buchen',run:toGoal},{icon:'🛒',title:'In den neuen Monat übernehmen',sub:'Der Rest zählt zum neuen Einkaufsbudget',run:()=>fund(rest)}]);
-  else fund(0)};
+      const gs=rd('financehub_saving_goals_v1',[]);gs[i].paid=(Number(gs[i].paid)||0)+a;gs[i].payments=Array.isArray(gs[i].payments)?gs[i].payments:[];gs[i].payments.push({amount:a,date:iso(today()),kind:'grocery-surplus'});save('financehub_saving_goals_v1',gs);{start(rest-a);const ac=rd('financehub_accounts_v1',{})||{};save('financehub_accounts_v1',ac)}fire('financehub-goals-updated','financehub-accounts-manually-saved');setTimeout(()=>fund(rest-a),350);return null})})))};
+  if(rest>0.004)ch(eur(rest)+' übrig – wohin damit?',[{icon:'🎯',title:'Für ein Sparziel nutzen',sub:'Den Rest auf ein Sparziel buchen',run:toGoal},{icon:'🛒',title:'In den neuen Monat übernehmen',sub:'Der Rest zählt zum neuen Einkaufsbudget',run:()=>{start(rest);fund(rest)}}]);
+  else{start(0);fund(0)}};
 /* ===== Analysen: ein Monat zum Durchblättern (etwa 1 Jahr) ===== */
 let famI=0;
 window.__fhForecast=function(){const cards=[...document.querySelectorAll('#swContent .fh-af-month')];if(!cards.length)return [];const base=typeof window.__fhMonthEndCalc==='function'?window.__fhMonthEndCalc():{cur:0,end:0};
